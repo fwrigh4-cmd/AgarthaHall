@@ -1,0 +1,36 @@
+name: Package WoW Forever release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release
+        uses: actions/checkout@v4
+
+      - name: Lua syntax check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          find AgarthaHall -type f -name "*.lua" -print0 | xargs -0 -n1 luac5.1 -p
+
+      - name: Build validated Forever ZIP
+        run: python3 scripts/package.py --tag "${GITHUB_REF_NAME}"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset="dist/AgarthaHall-${GITHUB_REF_NAME#v}-forever.zip"
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$asset" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "$asset" --verify-tag --title "Agartha Hall ${GITHUB_REF_NAME}" --generate-notes
+          fi

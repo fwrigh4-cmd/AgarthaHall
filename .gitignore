@@ -1,0 +1,13 @@
+# Generated release output
+dist/
+*.zip
+__pycache__/
+*.pyc
+
+# Never track player data or game installation files
+WTF/
+SavedVariables/
+AgarthaHallDB.lua
+*.lua.bak
+.env
+.env.*

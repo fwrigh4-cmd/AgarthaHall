@@ -1,0 +1,19 @@
+## Interface: 16001
+## Title: Agartha Hall
+## Notes: Guild progression, professions, requests and guild-first alerts.
+## Author: Agartha Forever
+## Version: 0.5.2
+## SavedVariables: AgarthaHallDB
+Core.lua
+Dungeons.lua
+Progression.lua
+Sync.lua
+Character.lua
+Professions.lua
+Requests.lua
+WorkOrders.lua
+Recruitment.lua
+LFG.lua
+UI.lua
+Minimap.lua
+Main.lua
