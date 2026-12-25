@@ -2,7 +2,7 @@
 ## Title: Agartha Hall
 ## Notes: Guild progression, professions, requests and guild-first alerts.
 ## Author: Agartha Forever
-## Version: 0.5.3
+## Version: 0.5.4
 ## SavedVariables: AgarthaHallDB
 Core.lua
 Dungeons.lua

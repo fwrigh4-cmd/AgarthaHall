@@ -92,33 +92,58 @@ end
 -- A spell ID identifies a recipe regardless of its learner or display locale.
 -- Keep one crafter entry per character, selecting the most recent import if
 -- the same learned spell happens to occur in more than one profession book.
-local function collectRecipeGroups(query,wanted)
+-- Keep the standard crafting categories visible even before a guildmate imports
+-- one. Extra profession types are derived from guild imports, not guessed.
+local commonProfessions={"Alchemy","Blacksmithing","Enchanting","Engineering","Leatherworking","Tailoring","Cooking","First Aid"}
+function A.professionTabs()
+    local tabs,extra,known={{id="",label="All"}},{},{}
+    for _,name in ipairs(commonProfessions) do
+        local id=A.lower(name);known[id]=true;tabs[#tabs+1]={id=id,label=name}
+    end
+    if A.scope then
+        local discovered={}
+        for owner,books in pairs(A.scope.recipes) do
+            if A.member(owner) then
+                for _,book in pairs(books) do
+                    local name=A.clean(book.name,64);local id=A.lower(name)
+                    if id~="" and not known[id] and (not discovered[id] or name<discovered[id]) then discovered[id]=name end
+                end
+            end
+        end
+        for id,name in pairs(discovered) do extra[#extra+1]={id=id,label=name} end
+        table.sort(extra,function(x,y) return x.id<y.id end)
+    end
+    return tabs,extra
+end
+local function collectRecipeGroups(query,wanted,profession)
     local groups,rows={},{}
     if not A.scope then return rows end
-    query=A.lower(query)
+    query=A.lower(query);profession=A.lower(profession)
     for owner,books in pairs(A.scope.recipes) do
         if A.member(owner) then
             for _,book in pairs(books) do
-                for _,r in ipairs(book.recipes) do
-                    local key=tostring(r.id)
-                    if not wanted or key==wanted then
-                        local group=groups[key]
-                        if not group then
-                            group={key=key,recipe=r,book=book,owners={},crafters={},matches=false,onlineCount=0,knownByYou=false}
-                            groups[key]=group
+                if profession=="" or A.lower(A.clean(book.name,64))==profession then
+                    for _,r in ipairs(book.recipes) do
+                        local key=tostring(r.id)
+                        if not wanted or key==wanted then
+                            local group=groups[key]
+                            if not group then
+                                group={key=key,recipe=r,book=book,owners={},crafters={},matches=false,onlineCount=0,knownByYou=false}
+                                groups[key]=group
+                            end
+                            if book.stamp>group.book.stamp or (book.stamp==group.book.stamp and r.name<group.recipe.name) then
+                                group.recipe=r;group.book=book
+                            end
+                            -- Search matches any learner, recipe name or profession.
+                            -- Keep ALL learners on a matched recipe, not just the matching one.
+                            local hay=A.lower(r.name.." "..book.name.." "..A.display(owner))
+                            if hay:find(query,1,true) then group.matches=true end
+                            local old=group.owners[owner]
+                            if not old or book.stamp>old.book.stamp or (book.stamp==old.book.stamp and book.skill>old.book.skill) then
+                                group.owners[owner]={owner=owner,recipe=r,book=book,online=owner==A.me or (A.roster[owner] and A.roster[owner].online) or false}
+                            end
                         end
-                        if book.stamp>group.book.stamp or (book.stamp==group.book.stamp and r.name<group.recipe.name) then
-                            group.recipe=r;group.book=book
-                        end
-                        -- Search matches any learner, recipe name or profession.
-                        -- Keep ALL learners on a matched recipe, not just the matching one.
-                        local hay=A.lower(r.name.." "..book.name.." "..A.display(owner))
-                        if hay:find(query,1,true) then group.matches=true end
-                        local old=group.owners[owner]
-                        if not old or book.stamp>old.book.stamp or (book.stamp==old.book.stamp and book.skill>old.book.skill) then
-                            group.owners[owner]={owner=owner,recipe=r,book=book,online=owner==A.me or (A.roster[owner] and A.roster[owner].online) or false}
-                        end
-                    end
+                end
                 end
             end
         end
@@ -147,8 +172,8 @@ local function collectRecipeGroups(query,wanted)
     end)
     return rows
 end
-function A.recipeGroups(query)
-    return collectRecipeGroups(query)
+function A.recipeGroups(query,profession)
+    return collectRecipeGroups(query,nil,profession)
 end
 function A.recipeGroup(key)
     if not key then return end

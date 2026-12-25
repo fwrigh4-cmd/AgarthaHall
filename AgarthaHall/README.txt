@@ -1,4 +1,4 @@
-AGARTHA HALL 0.5.3
+AGARTHA HALL 0.5.4
 Endgame headquarters for Agartha Forever
 =========================================
 
@@ -24,6 +24,8 @@ COMMANDS
 /ah sync      Request guild synchronization.
 /ah demo      Display a preview LFG alert (no real listing/network send).
 /ah demo order  Preview a crafting notification and sound (no guild order).
+/ah order reset  Restore the work order alert to its upper-left default.
+/ah order top left / bottom right  Select a position preset.
 /ah minimap   Toggle the circular crest minimap launcher.
 /ah minimap reset  Restore its default position and show it.
 /ah status    Client and sync diagnostics.
@@ -288,3 +290,21 @@ The bundled 1.5-second modern notification tone respects the game SFX
 volume; a standard WoW notification is the fallback if playback fails.
 /ah demo order previews it locally. Import your professions after learning
 new recipes. Compatible with existing 0.5.x guild messages and caches.
+
+WORK ORDER ALERT PLACEMENT AND VOLUME (0.5.4)
+The default alert is now near the top-left. Choose Top left or Bottom right
+in Settings > Work order position, or drag the toast to a custom position.
+The custom center is saved proportionally to the UI and retained across
+reloads. The demo stays visible for 30 seconds to make positioning easier.
+Use /ah order reset to clear the custom placement. The existing generated
+notification is 12 dB louder (roughly 4x sample amplitude); no game volume
+settings are changed. It still uses the game's SFX channel and mute toggle.
+
+PROFESSION TABS (0.5.4)
+The guild directory includes All, Alchemy, Blacksmithing, Enchanting,
+Engineering, Leatherworking, Tailoring, Cooking, and First Aid tabs.
+Other imported profession types automatically appear in a dropdown.
+Search works within the selected tab. Recipes remain grouped by spell ID
+with distinct crafters; the recipe and work order actions are unchanged.
+Use All to search across professions. Tabs are a local display filter and
+do not change the saved or synced recipes.

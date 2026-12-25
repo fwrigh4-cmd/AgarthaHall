@@ -2,7 +2,7 @@ local _, A = ...
 local C={bg={.075,.12,.105,1},panel={.125,.195,.165,1},hover={.17,.25,.205,1},line={.26,.33,.28,1},gold={.88,.79,.55,1},text={.88,.92,.87,1},muted={.65,.74,.69,1},green={.35,.83,.55,1},chip={.11,.27,.17,1},red={.9,.5,.44,1}}
 local MEDIA="Interface\\AddOns\\AgarthaHall\\Media\\"
 local F, heading, subtitle, status, home, detail, search, primary, secondary, pager, prev, nextBtn, empty, settingsPanel, form, popup
-local workOrderPopup
+local workOrderPopup, workOrderPositionDropdown, refreshWorkOrderPosition
 local homeRows, detailRows, settingButtons={}, {}, {}
 local current="Home"
 local page,closed,dungeonFilter=1,false,""
@@ -12,6 +12,10 @@ local openContract,contractWindow,updateContractWindow
 local openOrder,orderForm,viewOrder,orderView,updateOrderView
 local menuOwner,menuFrame,filterDropdown,rosterDropdown
 local rosterFilter=""
+local professionFilter=""
+local detailList,professionTabsPanel,professionMore
+local professionTabButtons={}
+local refreshProfessionTabs
 local recruitButton,recruitPanel,updateRecruitment
 local function tint(fs,c) fs:SetTextColor(unpack(c)) end
 -- A single type system across the whole hall; the guild wordmark retains its fantasy face.
@@ -265,7 +269,7 @@ local specs={
 nav=function(which)
     if which=="Recruitment" and not A.canRecruit() then which="Home" end
     hideMenu();if form then form:Hide() end;if profileWindow then profileWindow:Hide() end;if recipeWindow then recipeWindow:Hide() end;if contractWindow then contractWindow:Hide() end;if orderForm then orderForm:Hide() end;if orderView then orderView:Hide() end
-    current=which;page=1;closed=false;dungeonFilter="";rosterFilter=""
+    current=which;page=1;closed=false;dungeonFilter="";rosterFilter="";professionFilter=""
     if filterDropdown then filterDropdown:Select("",false) end
     if rosterDropdown then rosterDropdown:Select("",false) end
     if search then search:SetText("") end
@@ -346,6 +350,28 @@ function A.syncNow()
     if A.hello(true) then A.shareOwn();A.note("Guild sync requested. Transfers may take a minute.")
     else A.note("Sync unavailable or requested recently; try again in 20 seconds.") end
 end
+refreshProfessionTabs=function()
+    if not professionTabsPanel then return end
+    local tabs,extras=A.professionTabs()
+    local selected=""
+    for i,tab in ipairs(tabs) do
+        local b=professionTabButtons[i]
+        b.professionId=tab.id;b:Text(tab.label)
+        local active=professionFilter==tab.id
+        if active then selected=tab.id end
+        colorFrame(b,active and C.chip or C.panel);tint(b.caption,active and C.green or C.gold)
+    end
+    local extraSelected
+    for _,tab in ipairs(extras) do if tab.id==professionFilter then extraSelected=tab.id end end
+    if professionFilter~="" and selected=="" and not extraSelected then professionFilter="";page=1;colorFrame(professionTabButtons[1],C.chip);tint(professionTabButtons[1].caption,C.green) end
+    professionMore:SetShown(#extras>0)
+    if #extras>0 then
+        local choices={{id="",label="Other"}}
+        for _,tab in ipairs(extras) do choices[#choices+1]=tab end
+        professionMore:Options(choices,extraSelected or "")
+        colorFrame(professionMore,extraSelected and C.chip or C.panel);tint(professionMore.caption,extraSelected and C.green or C.gold)
+    end
+end
 function A.refresh()
     if not F or not status or not F:IsShown() then return end
     local canRecruit=A.canRecruit()
@@ -378,13 +404,21 @@ function A.refresh()
     primary:SetShown(spec[3]~="");primary:Text(spec[3]);secondary:SetShown(spec[4]~="");secondary:Text((requestTab or current=="Work Orders") and (closed and "Open only" or "Show closed") or spec[4])
     filterDropdown:SetShown(requestTab);rosterDropdown:SetShown(current=="Members");search:SetShown(current~="Settings" and current~="Recruitment")
     settingsPanel:SetShown(current=="Settings");recruitPanel:SetShown(current=="Recruitment")
+    local recipesTab=current=="Recipes"
+    professionTabsPanel:SetShown(recipesTab)
+    detailList:ClearAllPoints();detailList:SetPoint("TOPLEFT",detail,"TOPLEFT",0,recipesTab and -164 or -97)
+    if recipesTab then refreshProfessionTabs() end
     for _,r in ipairs(detailRows) do r:Hide() end
     prev:SetShown(current~="Settings" and current~="Recruitment");nextBtn:SetShown(current~="Settings" and current~="Recruitment");pager:SetShown(current~="Settings" and current~="Recruitment")
     if current=="Recruitment" then updateRecruitment();return end
-    if current=="Settings" then for _,b in ipairs(settingButtons) do b:Text(A.settings[b.setting] and "On" or "Off") end;return end
+    if current=="Settings" then
+        for _,b in ipairs(settingButtons) do b:Text(A.settings[b.setting] and "On" or "Off") end
+        if refreshWorkOrderPosition then refreshWorkOrderPosition() end
+        return
+    end
     local q=search:GetText();local data={}
     if requestTab then data=A.requestGroups(q,closed,current~="Requests" and (current=="Attunements" and "Attunement" or "Tier 0.5") or nil,dungeonFilter)
-    elseif current=="Recipes" then data=A.recipeGroups(q)
+    elseif current=="Recipes" then data=A.recipeGroups(q,professionFilter)
     elseif current=="Work Orders" then data=A.workOrderRows(q,closed)
     elseif current=="Guild LFG" then data=A.listingRows(q)
     elseif current=="Members" then
@@ -401,10 +435,14 @@ function A.refresh()
         end
         table.sort(data,function(a,b) if a.r.online~=b.r.online then return a.r.online end;return a.r.name<b.r.name end)
     end
-    local pages=math.max(1,math.ceil(#data/5));page=math.min(pages,math.max(1,page));pager:SetText(#data..(current=="Recipes" and " recipes" or (requestTab and " contracts" or " results")).."  ·  Page "..page.." / "..pages)
-    if #data==0 then fill(detailRows[1],"Nothing here yet",requestTab and "Post a request or change your dungeon filter." or (current=="Work Orders" and "Browse recipes to place a work order." or "No matching guild data."),"",nil,nil);return end
+    local pageSize=recipesTab and 4 or 5
+    local pages=math.max(1,math.ceil(#data/pageSize));page=math.min(pages,math.max(1,page));pager:SetText(#data..(current=="Recipes" and " recipes" or (requestTab and " contracts" or " results")).."  ·  Page "..page.." / "..pages)
+    if #data==0 then
+        local hint=requestTab and "Post a request or change your dungeon filter." or (current=="Work Orders" and "Browse recipes to place a work order." or (recipesTab and "Try another profession, clear your search or sync the guild." or "No matching guild data."))
+        fill(detailRows[1],recipesTab and "No matching recipes" or "Nothing here yet",hint,"",nil,nil);return
+    end
     for i,r in ipairs(detailRows) do
-        local item=data[(page-1)*5+i]
+        local item=i<=pageSize and data[(page-1)*pageSize+i] or nil
         if item then
             if requestTab then requestGroupFill(r,item,closed)
             elseif current=="Work Orders" then orderFill(r,item)
@@ -772,6 +810,42 @@ local function makeRecruitment()
         elapsed=elapsed+dt;if elapsed>=1 then elapsed=0;if updateRecruitment and A.canRecruit() then updateRecruitment() end end
     end)
 end
+local function makeDetailList()
+    professionTabsPanel=frame(detail,716,64,0,-94)
+    professionTabsPanel:Hide()
+    local tabs=A.professionTabs()
+    for i,tab in ipairs(tabs) do
+        local slot=i
+        local x=((i-1)%5)*144;local y=-math.floor((i-1)/5)*34
+        local b=button(professionTabsPanel,tab.label,140,28,x,y,function()
+            professionFilter=professionTabButtons[slot].professionId;page=1;A.refresh()
+        end)
+        b.professionId=tab.id
+        b:SetScript("OnLeave",function(self) colorFrame(self,self.professionId==professionFilter and C.chip or C.panel) end)
+        professionTabButtons[i]=b
+    end
+    professionMore=dropdown(professionTabsPanel,140,576,-34,function(id) professionFilter=id;page=1;A.refresh() end)
+    professionMore:SetScript("OnLeave",function(self) colorFrame(self,self.value==professionFilter and professionFilter~="" and C.chip or C.panel) end)
+    professionMore:Hide()
+    detailList=frame(detail,716,370,0,-97)
+    for i=1,5 do detailRows[i]=row(detailList,i,69) end
+end
+local function makeSettings()
+    settingsPanel=frame(detail,716,425,0,-53,C.panel);settingsPanel:Hide()
+    settingButtons[1]=setting(settingsPanel,"Guild LFG notifications","Alert for recognized level 60 endgame listings.","alerts",-12)
+    settingButtons[2]=setting(settingsPanel,"Work order notifications","Notify me when I can craft a new guild order.","workOrderAlerts",-62)
+    settingButtons[3]=setting(settingsPanel,"Work order sound","Play a short sound for crafting notifications.","workOrderSound",-112)
+    settingButtons[4]=setting(settingsPanel,"LFG alerts while busy","Allow LFG alerts while grouped, in an instance or in combat.","busy",-162)
+    settingButtons[5]=setting(settingsPanel,"Watch guild chat","Recognize group advertisements in guild chat.","guildChat",-212)
+    settingButtons[6]=setting(settingsPanel,"Available to help","Share availability with level 60 guildmates.","available",-262)
+    settingButtons[7]=setting(settingsPanel,"Minimap crest","Show the Agartha Hall shortcut; drag to move it.","minimap",-312)
+    label(settingsPanel,"Preferred role",16,C.gold,13,-362,156);label(settingsPanel,"Shared with the guild.",13,C.muted,13,-385,156)
+    local role=dropdown(settingsPanel,134,179,-366,function(id) A.settings.role=id;A.shareProfile() end);role:Options(roleChoices,A.settings.role)
+    label(settingsPanel,"Work order position",16,C.gold,350,-362,218)
+    label(settingsPanel,"Drag the alert to fine-tune.",13,C.muted,350,-385,218)
+    workOrderPositionDropdown=dropdown(settingsPanel,120,580,-366,function(id) A.setWorkOrderPosition(id) end)
+    refreshWorkOrderPosition()
+end
 function A.createUI()
     if F then return end
     F=root(756,666);F:Hide();F:SetPoint("CENTER");F:SetMovable(true);F:RegisterForDrag("LeftButton");F:SetScript("OnDragStart",F.StartMoving);F:SetScript("OnDragStop",F.StopMovingOrSizing)
@@ -822,21 +896,11 @@ function A.createUI()
     secondary=button(detail,"",116,30,454,-53,function() if current=="Recipes" then A.syncNow()
         elseif current=="Members" then openProfile(A.me)
         else closed=not closed;page=1;A.refresh() end end)
-    local list=frame(detail,716,370,0,-97)
-    for i=1,5 do detailRows[i]=row(list,i,69) end
+    makeDetailList()
     prev=button(detail,"Previous",95,28,0,-489,function() page=math.max(1,page-1);A.refresh() end)
     nextBtn=button(detail,"Next",95,28,621,-489,function() page=page+1;A.refresh() end)
     pager=label(detail,"",13,C.muted,112,-497,490)
-    settingsPanel=frame(detail,716,425,0,-53,C.panel);settingsPanel:Hide()
-    settingButtons[1]=setting(settingsPanel,"Guild LFG notifications","Alert for recognized level 60 endgame listings.","alerts",-12)
-    settingButtons[2]=setting(settingsPanel,"Work order notifications","Notify me when I can craft a new guild order.","workOrderAlerts",-62)
-    settingButtons[3]=setting(settingsPanel,"Work order sound","Play a short sound for crafting notifications.","workOrderSound",-112)
-    settingButtons[4]=setting(settingsPanel,"LFG alerts while busy","Allow LFG alerts while grouped, in an instance or in combat.","busy",-162)
-    settingButtons[5]=setting(settingsPanel,"Watch guild chat","Recognize group advertisements in guild chat.","guildChat",-212)
-    settingButtons[6]=setting(settingsPanel,"Available to help","Share availability with level 60 guildmates.","available",-262)
-    settingButtons[7]=setting(settingsPanel,"Minimap crest","Show the Agartha Hall shortcut; drag to move it.","minimap",-312)
-    label(settingsPanel,"Preferred role",16,C.gold,13,-362);label(settingsPanel,"Shared with the guild.",13,C.muted,13,-385)
-    local role=dropdown(settingsPanel,120,580,-366,function(id) A.settings.role=id;A.shareProfile() end);role:Options(roleChoices,A.settings.role)
+    makeSettings()
     status=label(F,"",12,C.muted,20,-647,716)
     makeForm()
     makeProfile()
@@ -871,6 +935,51 @@ end
 function A.demo() A.showAlert({owner=A.me,dungeon=A.dungeonByID.brd,role="DPS",text="Preview only: LFM BRD, need DPS."}) end
 
 -- Crafting alerts use their own toast so a guild LFG alert is never overwritten.
+local function hasCustomWorkOrderPosition()
+    local x,y=A.settings.workOrderX,A.settings.workOrderY
+    return type(x)=="number" and type(y)=="number" and x>=0 and x<=1 and y>=0 and y<=1
+end
+local function currentWorkOrderPosition()
+    local id=A.settings.workOrderPosition
+    if id=="bottomRight" or (id=="custom" and hasCustomWorkOrderPosition()) then return id end
+    return "topLeft"
+end
+refreshWorkOrderPosition=function()
+    if not workOrderPositionDropdown then return end
+    local choices={{id="topLeft",label="Top left"},{id="bottomRight",label="Bottom right"}}
+    if hasCustomWorkOrderPosition() then choices[#choices+1]={id="custom",label="Custom"} end
+    workOrderPositionDropdown:Options(choices,currentWorkOrderPosition())
+end
+local function placeWorkOrderPopup(p)
+    if not p then return end
+    local pos=currentWorkOrderPosition()
+    p:ClearAllPoints()
+    if pos=="bottomRight" then
+        p:SetPoint("BOTTOMRIGHT",UIParent,"BOTTOMRIGHT",-24,160)
+    elseif pos=="custom" then
+        p:SetPoint("CENTER",UIParent,"BOTTOMLEFT",A.settings.workOrderX*UIParent:GetWidth(),A.settings.workOrderY*UIParent:GetHeight())
+    else
+        p:SetPoint("TOPLEFT",UIParent,"TOPLEFT",24,-120)
+    end
+end
+function A.setWorkOrderPosition(pos,reset)
+    if pos~="topLeft" and pos~="bottomRight" and not (pos=="custom" and hasCustomWorkOrderPosition()) then return end
+    if reset then A.settings.workOrderX=nil;A.settings.workOrderY=nil end
+    A.settings.workOrderPosition=pos
+    if workOrderPopup and workOrderPopup.moving then workOrderPopup:StopMovingOrSizing();workOrderPopup.moving=false end
+    placeWorkOrderPopup(workOrderPopup)
+    refreshWorkOrderPosition()
+end
+local function saveWorkOrderPosition(p)
+    local x,y=p:GetCenter()
+    local left,bottom=UIParent:GetLeft() or 0,UIParent:GetBottom() or 0
+    local w,h=UIParent:GetWidth(),UIParent:GetHeight()
+    if not x or not y or not w or not h or w<=0 or h<=0 then return end
+    A.settings.workOrderX=math.max(0,math.min(1,(x-left)/w))
+    A.settings.workOrderY=math.max(0,math.min(1,(y-bottom)/h))
+    A.settings.workOrderPosition="custom"
+    refreshWorkOrderPosition()
+end
 function A.workOrderAlertVisible()
     return workOrderPopup and workOrderPopup:IsShown() or false
 end
@@ -886,10 +995,24 @@ end
 function A.showWorkOrderAlert(o,demo)
     if not A.enabled() or not o or (not demo and not A.canCraftOrder(o)) then return end
     if not workOrderPopup then
-        local p=root(420,156);workOrderPopup=p;p:Hide();p:SetFrameStrata("HIGH")
-        p:SetPoint("TOP",UIParent,"TOP",0,-258)
+        local p=root(420,156);workOrderPopup=p;p.moving=false;p:Hide();p:SetFrameStrata("HIGH")
+        placeWorkOrderPopup(p)
+        p:SetMovable(true);p:RegisterForDrag("LeftButton")
+        p:SetScript("OnDragStart",function(self)
+            self.moving=true;self:StartMoving()
+        end)
+        p:SetScript("OnDragStop",function(self)
+            if not self.moving then return end
+            self:StopMovingOrSizing();self.moving=false
+            saveWorkOrderPosition(self)
+            self.untilTime=math.max(self.untilTime or 0,A.clock()+12)
+        end)
+        p:SetScript("OnHide",function(self)
+            if self.moving then self:StopMovingOrSizing();self.moving=false end
+        end)
         icon(p,"craft",22,"TOPLEFT",15,-11,C.gold)
-        label(p,"AGARTHA  /  WORK ORDER",13,C.gold,46,-14,350)
+        label(p,"AGARTHA  /  WORK ORDER",13,C.gold,46,-14,276)
+        local dragHint=label(p,"Drag to move",11,C.muted,310,-15,97);dragHint:SetJustifyH("RIGHT")
         p.title=label(p,"",17,C.gold,15,-39,390)
         p.title:SetMaxLines(2)
         p.info=label(p,"",13,C.muted,15,-78,390)
@@ -901,15 +1024,16 @@ function A.showWorkOrderAlert(o,demo)
         end,C.chip)
         button(p,"Dismiss",96,30,309,-119,function() p:Hide() end)
         p:SetScript("OnUpdate",function(self)
-            if A.clock()>self.untilTime or (not self.preview and (not A.settings.workOrderAlerts or not A.canCraftOrder(A.getWorkOrder(A.workOrderKey(self.order))))) then self:Hide() end
+            if (not self.moving and A.clock()>self.untilTime) or (not self.preview and (not A.settings.workOrderAlerts or not A.canCraftOrder(A.getWorkOrder(A.workOrderKey(self.order))))) then self:Hide() end
         end)
     end
     local p=workOrderPopup
     p.order=o;p.preview=demo
+    if not p.moving then placeWorkOrderPopup(p) end
     p.title:SetText(o.recipeName..(o.quantity>1 and " x"..o.quantity or ""))
     p.info:SetText(demo and "Preview only  |  No guild order created" or "Requested by "..A.display(o.owner))
     p.terms:SetText(o.profession.."  |  "..A.workOfferText(o))
-    p.untilTime=A.clock()+12;p:Show()
+    p.untilTime=A.clock()+(demo and 30 or 12);p:Show()
     playWorkOrderSound()
 end
 function A.demoWorkOrderAlert()
