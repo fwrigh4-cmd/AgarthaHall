@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ADDON = ROOT / "AgarthaHall"
 TOC = ADDON / "AgarthaHall.toc"
 SAFE_ROOT = {"AgarthaHall.toc", "README.txt"}
-SAFE_MEDIA = {".tga", ".blp", ".png", ".ttf", ".otf", ".txt"}
+SAFE_MEDIA = {".tga", ".blp", ".png", ".ttf", ".otf", ".txt", ".wav"}
 
 def make_release(tag: str | None = None) -> Path:
     toc = TOC.read_text(encoding="utf-8-sig")

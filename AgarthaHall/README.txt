@@ -1,4 +1,4 @@
-AGARTHA HALL 0.5.2
+AGARTHA HALL 0.5.3
 Endgame headquarters for Agartha Forever
 =========================================
 
@@ -22,7 +22,8 @@ COMMANDS
 /ah import    Import learned recipes from the currently open profession.
 /ah lfg       Recent guild endgame LFG listings.
 /ah sync      Request guild synchronization.
-/ah demo      Display a preview alert (no real listing/network send).
+/ah demo      Display a preview LFG alert (no real listing/network send).
+/ah demo order  Preview a crafting notification and sound (no guild order).
 /ah minimap   Toggle the circular crest minimap launcher.
 /ah minimap reset  Restore its default position and show it.
 /ah status    Client and sync diagnostics.
@@ -273,3 +274,17 @@ Existing custom drafts are preserved. Guild hall functions remain level 60.
 0.5.2: Choose Trade or zone General in the Recruitment panel. The addon
 resolves the real joined channel number, remembers your choice, shares
 the same local cooldown, and never switches channels or sends automatically.
+
+WORK ORDER NOTIFICATIONS (0.5.3)
+New guild work orders notify you when the recipe spell ID is in your own
+imported profession library and the order is targeted to you or any
+guild crafter. Own, unrelated, closed, and previously received orders do
+not alert. Orders first received within 5 minutes of creation can alert;
+older history stays on the board without a toast. Notifications include a
+chat receipt, a dedicated popup with View order, and an optional sound.
+Popups are queued and held until combat ends, while fresh and open.
+Settings > Work order notifications / Work order sound controls them.
+The bundled 1.5-second modern notification tone respects the game SFX
+volume; a standard WoW notification is the fallback if playback fails.
+/ah demo order previews it locally. Import your professions after learning
+new recipes. Compatible with existing 0.5.x guild messages and caches.

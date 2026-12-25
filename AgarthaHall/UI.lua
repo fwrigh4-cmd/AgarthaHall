@@ -2,6 +2,7 @@ local _, A = ...
 local C={bg={.075,.12,.105,1},panel={.125,.195,.165,1},hover={.17,.25,.205,1},line={.26,.33,.28,1},gold={.88,.79,.55,1},text={.88,.92,.87,1},muted={.65,.74,.69,1},green={.35,.83,.55,1},chip={.11,.27,.17,1},red={.9,.5,.44,1}}
 local MEDIA="Interface\\AddOns\\AgarthaHall\\Media\\"
 local F, heading, subtitle, status, home, detail, search, primary, secondary, pager, prev, nextBtn, empty, settingsPanel, form, popup
+local workOrderPopup
 local homeRows, detailRows, settingButtons={}, {}, {}
 local current="Home"
 local page,closed,dungeonFilter=1,false,""
@@ -259,7 +260,7 @@ local specs={
     ["Guild LFG"]={"Guild LFG","Recent endgame listings from level 60 guildmates.","Refresh",""},
     Members={"Roster","Level 60 guild progression, builds and availability.","Sync guild","My profile"},
     Recruitment={"Recruitment","Prepare guild advertisements in Trade or zone General chat.","",""},
-    Settings={"Preferences","Configure guild-first alerts and your role.","",""}
+    Settings={"Preferences","Configure guild and crafting alerts.","",""}
 }
 nav=function(which)
     if which=="Recruitment" and not A.canRecruit() then which="Home" end
@@ -827,13 +828,15 @@ function A.createUI()
     nextBtn=button(detail,"Next",95,28,621,-489,function() page=page+1;A.refresh() end)
     pager=label(detail,"",13,C.muted,112,-497,490)
     settingsPanel=frame(detail,716,425,0,-53,C.panel);settingsPanel:Hide()
-    settingButtons[1]=setting(settingsPanel,"Guild LFG notifications","Alert for recognized level 60 endgame listings.","alerts",-18)
-    settingButtons[2]=setting(settingsPanel,"Alerts while busy","Allow alerts while grouped, in an instance or in combat.","busy",-80)
-    settingButtons[3]=setting(settingsPanel,"Watch guild chat","Recognize group advertisements in guild chat.","guildChat",-142)
-    settingButtons[4]=setting(settingsPanel,"Available to help","Share availability with level 60 guildmates.","available",-204)
-    label(settingsPanel,"Preferred role",16,C.gold,13,-266);label(settingsPanel,"Shared with the guild.",13,C.muted,13,-289)
-    local role=dropdown(settingsPanel,120,580,-270,function(id) A.settings.role=id;A.shareProfile() end);role:Options(roleChoices,A.settings.role)
-    settingButtons[5]=setting(settingsPanel,"Minimap crest","Show the Agartha Hall shortcut; drag to move it.","minimap",-328)
+    settingButtons[1]=setting(settingsPanel,"Guild LFG notifications","Alert for recognized level 60 endgame listings.","alerts",-12)
+    settingButtons[2]=setting(settingsPanel,"Work order notifications","Notify me when I can craft a new guild order.","workOrderAlerts",-62)
+    settingButtons[3]=setting(settingsPanel,"Work order sound","Play a short sound for crafting notifications.","workOrderSound",-112)
+    settingButtons[4]=setting(settingsPanel,"LFG alerts while busy","Allow LFG alerts while grouped, in an instance or in combat.","busy",-162)
+    settingButtons[5]=setting(settingsPanel,"Watch guild chat","Recognize group advertisements in guild chat.","guildChat",-212)
+    settingButtons[6]=setting(settingsPanel,"Available to help","Share availability with level 60 guildmates.","available",-262)
+    settingButtons[7]=setting(settingsPanel,"Minimap crest","Show the Agartha Hall shortcut; drag to move it.","minimap",-312)
+    label(settingsPanel,"Preferred role",16,C.gold,13,-362);label(settingsPanel,"Shared with the guild.",13,C.muted,13,-385)
+    local role=dropdown(settingsPanel,120,580,-366,function(id) A.settings.role=id;A.shareProfile() end);role:Options(roleChoices,A.settings.role)
     status=label(F,"",12,C.muted,20,-647,716)
     makeForm()
     makeProfile()
@@ -866,3 +869,49 @@ function A.showAlert(l)
     popup.listing=l;popup.title:SetText(l.dungeon[2]);popup.info:SetText(A.short(A.display(l.owner)).."  ·  Level 60  ·  "..l.role);popup.msg:SetText(A.clean(l.text,95));popup.untilTime=A.clock()+14;popup:Show()
 end
 function A.demo() A.showAlert({owner=A.me,dungeon=A.dungeonByID.brd,role="DPS",text="Preview only: LFM BRD, need DPS."}) end
+
+-- Crafting alerts use their own toast so a guild LFG alert is never overwritten.
+function A.workOrderAlertVisible()
+    return workOrderPopup and workOrderPopup:IsShown() or false
+end
+local function playWorkOrderSound()
+    if not A.settings.workOrderSound then return end
+    -- Use the bundled custom notification; fall back to a standard WoW sound.
+    local played=A.safe(PlaySoundFile,MEDIA.."WorkOrderAlert.wav","SFX")
+    if played~=true and played~=1 then
+        local sound=SOUNDKIT and (SOUNDKIT.TELL_MESSAGE or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
+        if sound then A.safe(PlaySound,sound,"SFX") end
+    end
+end
+function A.showWorkOrderAlert(o,demo)
+    if not A.enabled() or not o or (not demo and not A.canCraftOrder(o)) then return end
+    if not workOrderPopup then
+        local p=root(420,156);workOrderPopup=p;p:Hide();p:SetFrameStrata("HIGH")
+        p:SetPoint("TOP",UIParent,"TOP",0,-258)
+        icon(p,"craft",22,"TOPLEFT",15,-11,C.gold)
+        label(p,"AGARTHA  /  WORK ORDER",13,C.gold,46,-14,350)
+        p.title=label(p,"",17,C.gold,15,-39,390)
+        p.title:SetMaxLines(2)
+        p.info=label(p,"",13,C.muted,15,-78,390)
+        p.terms=label(p,"",13,C.text,15,-98,390)
+        local view=button(p,"View order",125,30,15,-119,function()
+            local v=p.order;local preview=p.preview;p:Hide()
+            A.open("Work Orders")
+            if not preview and v then viewOrder(A.workOrderKey(v)) end
+        end,C.chip)
+        button(p,"Dismiss",96,30,309,-119,function() p:Hide() end)
+        p:SetScript("OnUpdate",function(self)
+            if A.clock()>self.untilTime or (not self.preview and (not A.settings.workOrderAlerts or not A.canCraftOrder(A.getWorkOrder(A.workOrderKey(self.order))))) then self:Hide() end
+        end)
+    end
+    local p=workOrderPopup
+    p.order=o;p.preview=demo
+    p.title:SetText(o.recipeName..(o.quantity>1 and " x"..o.quantity or ""))
+    p.info:SetText(demo and "Preview only  |  No guild order created" or "Requested by "..A.display(o.owner))
+    p.terms:SetText(o.profession.."  |  "..A.workOfferText(o))
+    p.untilTime=A.clock()+12;p:Show()
+    playWorkOrderSound()
+end
+function A.demoWorkOrderAlert()
+    A.showWorkOrderAlert({recipeName="Major Mana Potion",quantity=20,profession="Alchemy",offer="10"},true)
+end

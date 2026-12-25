@@ -46,6 +46,7 @@ frame:SetScript("OnUpdate",function(_,elapsed)
     end
     A.characterTick()
     A.syncTick()
+    A.workOrderAlertTick()
 end)
 SLASH_AGARTHAHALL1="/ah"
 SLASH_AGARTHAHALL2="/agartha"
@@ -56,6 +57,7 @@ SlashCmdList.AGARTHAHALL=function(msg)
     if cmd=="import" then A.importRecipes()
     elseif cmd=="sync" then A.syncNow()
     elseif cmd=="demo" then A.demo()
+    elseif cmd=="demo order" or cmd=="test order" then A.demoWorkOrderAlert()
     elseif cmd=="minimap" then
         A.settings.minimap=not A.settings.minimap;A.updateMinimap()
         A.note(A.settings.minimap and "Minimap launcher shown." or "Minimap launcher hidden; use /ah minimap to show it.")

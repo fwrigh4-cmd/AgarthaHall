@@ -8,6 +8,7 @@ Agartha Hall is a guild coordination addon built for Agartha Forever on World of
 
 - Level 60 guild contract board, Horde attunements and Tier 0.5 objectives
 - Guild profession directory and crafting work orders
+- Targeted crafting notifications with a custom sound, chat receipt and order details
 - Character progression profiles, specialization, equipment and availability
 - Guild-first endgame group alerts
 - Authorized officer recruitment drafts for General or Trade chat (manual send)
@@ -26,6 +27,8 @@ Use the repository URL, not a direct ZIP link, so WowUp can check future release
 Download the latest `AgarthaHall-*-forever.zip` from Releases. Extract the single AgarthaHall folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart the game and type `/ah` as a level 60 guild member.
 
 To import recipes, open a learned crafting profession and type `/ah import`. Repeat for each profession, then `/ah sync`.
+
+Eligible crafters get a notification when a fresh work order arrives. Disable the popup and sound independently under Settings. Type `/ah demo order` for a local alert preview.
 
 ## Releases
 

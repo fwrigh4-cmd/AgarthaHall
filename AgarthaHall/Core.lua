@@ -1,5 +1,5 @@
 local _, A = ...
-A.version = "0.5.2"
+A.version = "0.5.3"
 A.prefix = "AgarthaHall2"
 A.handlers = {}
 A.roster = {}
@@ -126,7 +126,7 @@ function A.initDB()
     local db = AgarthaHallDB
     db.guilds = type(db.guilds) == "table" and db.guilds or {}
     db.settings = type(db.settings) == "table" and db.settings or {}
-    local defaults = {alerts=true, busy=false, guildChat=true, role="Any", available=true, minimap=true, minimapAngle=225}
+    local defaults = {alerts=true, busy=false, guildChat=true, role="Any", available=true, minimap=true, minimapAngle=225, workOrderAlerts=true, workOrderSound=true}
     for k,v in pairs(defaults) do if db.settings[k] == nil then db.settings[k] = v end end
     A.db = db
     A.settings = db.settings

@@ -2,6 +2,15 @@ local _, A = ...
 A.workMaterials={{id="requester",label="I provide materials"},{id="crafter",label="Crafter provides materials"},{id="discuss",label="Discuss materials"}}
 A.workOrderTTL=14*86400
 local sequence=0
+-- The board stores all orders; only newly received recent eligible orders notify.
+-- Pending popups are local to this login/character, never sent or saved.
+local alertQueue, alertScope, alertCharacter = {}, nil, nil
+local alertFreshness = 300
+local function resetAlertScope()
+    if alertScope~=A.scope or alertCharacter~=A.me then
+        alertQueue={};alertScope=A.scope;alertCharacter=A.me
+    end
+end
 local function orders()
     if not A.scope then return nil end
     A.scope.workOrders=A.scope.workOrders or {}
@@ -90,6 +99,33 @@ function A.canCraftOrder(o)
     local group=A.recipeGroup(o.recipeID)
     return group and group.knownByYou or false
 end
+local function queueAlert(o)
+    resetAlertScope()
+    if not A.settings.workOrderAlerts or A.now()-o.created>alertFreshness or not A.canCraftOrder(o) then return end
+    -- A chat receipt is useful even when multiple orders arrive or combat delays a toast.
+    if DEFAULT_CHAT_FRAME then
+        local item=o.recipeName..(o.quantity>1 and (" x"..o.quantity) or "")
+        DEFAULT_CHAT_FRAME:AddMessage("|cffd8bd80Agartha Hall|r  New work order: "..item.." from "..A.display(o.owner)..".")
+    end
+    if #alertQueue<30 then alertQueue[#alertQueue+1]=A.workOrderKey(o) end
+end
+function A.workOrderAlertTick()
+    resetAlertScope()
+    if not A.scope or not A.settings or not A.settings.workOrderAlerts or not A.enabled() then
+        alertQueue={};return
+    end
+    -- Avoid interrupting combat; show queued orders afterwards if still open and eligible.
+    if InCombatLockdown and A.safe(InCombatLockdown) then return end
+    if not A.showWorkOrderAlert or (A.workOrderAlertVisible and A.workOrderAlertVisible()) then return end
+    while #alertQueue>0 do
+        local key=table.remove(alertQueue,1)
+        local o=A.getWorkOrder(key)
+        if A.canCraftOrder(o) and A.now()-o.created<=alertFreshness then
+            A.showWorkOrderAlert(o,false)
+            return
+        end
+    end
+end
 function A.closeWorkOrder(key,state)
     local o=A.getWorkOrder(key)
     if not o or o.owner~=A.me or o.state~="open" or (state~="completed" and state~="cancelled") then return end
@@ -127,6 +163,8 @@ A.receivers.WORKORDER=function(owner,payload)
         local count=0;for _,o in pairs(list) do if o.owner==owner then count=count+1 end end
         if count>=200 then return end
         list[key]={id=id,owner=owner,recipeID=recipeID,recipeName=name,profession=profession,quantity=qty,materials=f[6],offer=offer,notes=A.clean(f[8],300),target=target,created=created,updated=updated,state=f[12]}
+        -- Do not alert on duplicate sync packets or completed/cancelled history.
+        if f[12]=="open" then queueAlert(list[key]) end
     end
     A.changed()
 end
