@@ -30,20 +30,20 @@ local function busy()
     return (IsInGroup and A.safe(IsInGroup)) or (IsInInstance and A.safe(IsInInstance)) or (InCombatLockdown and A.safe(InCombatLockdown))
 end
 local function add(owner,d,role,msg,source,stamp)
-    if not A.member(owner) or not A.isEligible(d) or not A.scope then return end
+    if not A.level60Member(owner) or not A.isEligible(d) or not A.scope then return end
     local id=owner..":"..d[1]
     local now=A.now()
     local old=A.listings[id]
     if not old or now-old.last>900 then alerts[id]=nil end
     A.listings[id]={owner=owner,dungeon=d,role=A.clean(role,50),text=A.clean(msg,180),source=source,stamp=stamp or now,last=now}
-    if owner~=A.me and A.settings.alerts and A.settings.available and A.isEligible(d) and not busy() and not alerts[id] then
+    if A.playerLevel()==60 and owner~=A.me and A.settings.alerts and A.settings.available and A.isEligible(d) and not busy() and not alerts[id] then
         alerts[id]=now
         if A.showAlert then A.showAlert(A.listings[id]) end
     end
     A.changed()
 end
 local function broadcast(d,role,msg,source)
-    if not A.scope or not A.me then return end
+    if not A.scope or not A.me or A.playerLevel()~=60 then return end
     local id=A.guildKey..":"..A.me..":"..d[1]
     local now=A.now()
     if lastBroadcast[id] and now-lastBroadcast[id]<300 then return end
@@ -81,7 +81,7 @@ A.receivers.LFG=function(key,payload)
 end
 -- Group Finder: only our own non-private listing; no search polling or secret text reading.
 function A.ownGroupFinder()
-    if not A.scope or not C_LFGList then return end
+    if not A.scope or not C_LFGList or A.playerLevel()~=60 then return end
     local entry=A.safe(C_LFGList.GetActiveEntryInfo)
     if not A.public(entry) or type(entry)~="table" or not A.public(entry.privateGroup) or entry.privateGroup~=false then return end
     local ids=entry.activityIDs
@@ -101,7 +101,7 @@ function A.listingRows(query)
     local now=A.now()
     local rows={}
     for id,l in pairs(A.listings) do
-        if now-l.last>900 or not A.member(l.owner) then A.listings[id]=nil
+        if now-l.last>900 or not A.level60Member(l.owner) then A.listings[id]=nil
         elseif A.lower(l.dungeon[2].." "..l.text.." "..A.display(l.owner)):find(A.lower(query),1,true) then rows[#rows+1]=l end
     end
     table.sort(rows,function(a,b) return a.last>b.last end)

@@ -1,5 +1,5 @@
 local _, A = ...
-A.version = "0.5.4"
+A.version = "0.5.5"
 A.prefix = "AgarthaHall2"
 A.handlers = {}
 A.roster = {}
@@ -202,8 +202,19 @@ function A.migrateRegionalIdentity(scope)
     scope.endgameRequests=requests
     scope.requests=requests
 end
+function A.playerLevel() return A.num(A.safe(UnitLevel,"player")) end
+function A.isGuildMaster()
+    local guild,_,rankIndex=A.safe(GetGuildInfo,"player")
+    return A.clean(guild,100)~="" and A.num(rankIndex)==0
+end
 function A.enabled()
-    return A.num(A.safe(UnitLevel,"player")) == 60
+    local level=A.playerLevel()
+    return level==60 or (level~=nil and level>=1 and level<60 and A.isGuildMaster())
+end
+-- Clear the session, not SavedVariables, if early access is revoked.
+function A.clearGuildSession()
+    A.scope=nil;A.guildKey=nil;A.guild=nil;A.roster={};A.shortNames={};A.listings={}
+    if A.resetSync then A.resetSync() end
 end
 function A.loadGuild()
     if not A.enabled() then return false end
@@ -218,7 +229,7 @@ function A.loadGuild()
     if guild == "" then
         -- A nil guild name during login is not evidence of leaving.
         if IsInGuild and A.safe(IsInGuild) then return false end
-        if A.scope then A.scope=nil; A.guildKey=nil; A.roster={}; A.shortNames={}; A.listings={}; if A.resetSync then A.resetSync() end end
+        if A.scope then A.clearGuildSession() end
         return false
     end
     local key = A.lower(guild) .. "@" .. A.realm(A.str(guildRealm) ~= "" and guildRealm or (GetNormalizedRealmName and A.safe(GetNormalizedRealmName)) or GetRealmName())
@@ -249,12 +260,12 @@ function A.updateRoster()
     if count <= 0 then return end
     local roster, shortNames = {}, {}
     for i=1,math.min(count,2000) do
-        local name,rank,_,level,class,zone,_,_,online,_,classFile = A.safe(GetGuildRosterInfo,i)
+        local name,rank,rankIndex,level,class,zone,_,_,online,_,classFile = A.safe(GetGuildRosterInfo,i)
         name = A.str(name)
         if name ~= "" then
             local full = A.full(name)
             local key = A.key(full)
-            roster[key] = {name=full,rank=A.clean(rank,48),level=A.num(level),class=A.clean(class,40),zone=A.clean(zone,64),online=A.public(online) and (online == true or online == 1),classFile=A.str(classFile)}
+            roster[key] = {name=full,rank=A.clean(rank,48),rankIndex=A.num(rankIndex),level=A.num(level),class=A.clean(class,40),zone=A.clean(zone,64),online=A.public(online) and (online == true or online == 1),classFile=A.str(classFile)}
             local short = A.lower(A.short(full))
             if shortNames[short] == nil then shortNames[short] = key elseif shortNames[short] ~= key then shortNames[short] = false end
         end
@@ -290,6 +301,14 @@ function A.lines(s)
     for line in (s.."\n"):gmatch("(.-)\n") do out[#out+1]=line end
     return out
 end
+function A.level60Member(key)
+    if key==A.me then return A.playerLevel()==60 end
+    local r=A.roster[key]
+    return r~=nil and r.level==60
+end
 function A.member(key)
-    return A.enabled() and ((key == A.me) or (A.roster[key] and A.roster[key].level == 60)) or false
+    if not A.enabled() then return false end
+    if key==A.me then return true end
+    local r=A.roster[key]
+    return r~=nil and (r.level==60 or (r.level~=nil and r.level>=1 and r.level<60 and r.rankIndex==0))
 end

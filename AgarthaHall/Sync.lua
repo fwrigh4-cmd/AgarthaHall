@@ -40,6 +40,7 @@ function A.queue(kind, payload, priority)
     return true
 end
 function A.syncTick()
+    if not A.enabled() then return end
     local t=A.clock()
     if pendingReply and t>=pendingReply then
         pendingReply=nil

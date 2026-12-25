@@ -1,4 +1,4 @@
-AGARTHA HALL 0.5.4
+AGARTHA HALL 0.5.5
 Endgame headquarters for Agartha Forever
 =========================================
 
@@ -8,7 +8,7 @@ INSTALL
 2. Verify AddOns\AgarthaHall\AgarthaHall.toc exists and the Media folder
    is present. Do not nest inside a second AgarthaHall folder.
 3. Enable Agartha Hall in the character-select AddOns menu and log in.
-4. As a level 60 character, type /ah.
+4. As a level 60 guild member or the guild master, type /ah.
 
 This version uses a different message prefix and structured request format
 from 0.1. Everyone should use 0.3.0 for character progression sync. Existing 0.2 objectives remain
@@ -31,15 +31,19 @@ COMMANDS
 /ah status    Client and sync diagnostics.
 /ah help      Commands.
 
-LEVEL 60 ONLY
-The hall unlocks at level 60. The roster, recipe results, requests and
-LFG notifications are restricted to guild characters at level 60.
-Only supported endgame dungeon advertisements are tracked. Availability
-and busy-context settings remain. Lower-level mentor mode was removed.
+LEVEL 60 / GUILD MASTER EARLY ACCESS (0.5.5)
+The hall unlocks at level 60 for regular members. The current guild master
+(game-reported rank index 0) has full early access to the hall, including
+recruitment, roster, progression, contracts, crafting and guild sync.
+Other officers and members must still reach level 60. The exception follows
+the rank, not a character name; it ends on demotion or leaving the guild.
+Endgame LFG listings and personal LFG alerts remain level-60 only; a lower-
+level guild master can view listings without being alerted as a helper.
+Both sides need 0.5.5 or later to sync the lower-level guild master's data.
 
 MINIMAP CREST (0.3.2)
 A gold-rimmed circular launcher with a centered silver cross on burgundy
-(no shield outline) appears at level 60 on the lower-left rim of the minimap.
+(no shield outline) appears for eligible members on the lower-left rim of the minimap.
 Left-click to open/close the hall; left-drag around the map edge to
 reposition. The angle and visibility are saved in SavedVariables on
 normal logout. Toggle in Settings > Minimap crest or /ah minimap.
@@ -73,7 +77,7 @@ POST A REQUEST
 5. Dungeon: choose an endgame dungeon / wing. Add optional notes for
    specific bosses, gear, or time. Other requests use a free-text title.
 6. Choose needed role; add optional availability or details; Post request.
-   All request senders and helpers are level 60. The level range is fixed.
+   Request senders and helpers are level 60, except the guild master.
 7. Other members click Offer help to prepare a whisper. The author
    can Close the request. Open duplicate objectives are prevented.
    Requests expire after 14 days.
@@ -271,7 +275,7 @@ Guild master and invite-authorized officers (top officer rank or officer-note/pr
 
 0.5.1: Inclusive recruitment presets welcome players working toward 60
 and fresh level 60s; role preferences are priorities, not restrictions.
-Existing custom drafts are preserved. Guild hall functions remain level 60.
+Existing custom drafts are preserved. Guild hall functions remain level 60, except guild master early access.
 
 0.5.2: Choose Trade or zone General in the Recruitment panel. The addon
 resolves the real joined channel number, remembers your choice, shares

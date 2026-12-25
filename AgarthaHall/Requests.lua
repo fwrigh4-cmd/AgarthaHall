@@ -13,7 +13,7 @@ local function encode(r)
 end
 local function send(r) return A.queue("REQUEST",encode(r),true) end
 function A.createRequest(kind,group,objective,custom,detail,role)
-    if not A.enabled() then return false,"Agartha Hall unlocks at level 60." end
+    if not A.enabled() then return false,"Agartha Hall unlocks at level 60 or for the guild master." end
     if not A.scope then return false,"Guild not loaded." end
     if not validKind(kind) or not validRole(role) then return false,"Choose a request type and needed role." end
     if kind=="Attunement" or kind=="Tier 0.5" then

@@ -262,7 +262,7 @@ local specs={
     ["Work Orders"]={"Work orders","Guild crafting and enchantment requests. Click an order for details.","Browse recipes","Show closed"},
     Recipes={"Profession directory","One listing per recipe. Find the guildmates who can craft it.","Import recipes","Sync guild"},
     ["Guild LFG"]={"Guild LFG","Recent endgame listings from level 60 guildmates.","Refresh",""},
-    Members={"Roster","Level 60 guild progression, builds and availability.","Sync guild","My profile"},
+    Members={"Roster","Endgame guild progression, builds and availability.","Sync guild","My profile"},
     Recruitment={"Recruitment","Prepare guild advertisements in Trade or zone General chat.","",""},
     Settings={"Preferences","Configure guild and crafting alerts.","",""}
 }
@@ -374,6 +374,7 @@ refreshProfessionTabs=function()
 end
 function A.refresh()
     if not F or not status or not F:IsShown() then return end
+    if not A.enabled() then A.closeForLockout();return end
     local canRecruit=A.canRecruit()
     if recruitButton then recruitButton:SetShown(canRecruit) end
     if current=="Recruitment" and not canRecruit then current="Home" end
@@ -465,6 +466,7 @@ function A.refresh()
                 local m=item.r;local p=A.scope and A.scope.profiles[item.key]
                 local c=A.characterProfile(item.key)
                 local desc=(m.online and "Online" or "Offline").."  ·  "..(p and p.role or m.rank)
+                if m.level and m.level<60 and m.rankIndex==0 then desc="Level "..m.level.."  ·  Guild master  ·  "..desc end
                 if c then
                     desc=desc.."  ·  "..(c.spec~="" and c.spec or "Spec unknown")..(c.split~="" and " "..c.split or "")..(c.gs~="" and "  ·  GS "..c.gs.." (reported)" or "")..(c.ilvl~="" and "  ·  iLvl "..c.ilvl or "")
                 end
@@ -853,7 +855,7 @@ function A.createUI()
     F:SetScript("OnHide",function() hideMenu();if form then form:Hide() end;if profileWindow then profileWindow:Hide() end;if recipeWindow then recipeWindow:Hide() end;if contractWindow then contractWindow:Hide() end;if orderForm then orderForm:Hide() end;if orderView then orderView:Hide() end end)
     -- Match the full-color burgundy, silver and gold minimap emblem.
     icon(F,"minimap",48,"TOPLEFT",19,-15,{1,1,1,1})
-    local wordmark=label(F,"AGARTHA FOREVER",27,C.gold,80,-16,344);font(wordmark,27,"brand");label(F,"Guild Headquarters  ·  Level 60",13,C.muted,81,-48,344)
+    local wordmark=label(F,"AGARTHA FOREVER",27,C.gold,80,-16,344);font(wordmark,27,"brand");label(F,"Guild Headquarters  ·  Endgame",13,C.muted,81,-48,344)
     recruitButton=button(F,"Recruit",104,30,432,-20,function() nav("Recruitment") end,C.chip);recruitButton:Hide()
     button(F,"Settings",90,30,546,-20,function() nav("Settings") end)
     button(F,"Close",82,30,649,-20,function() F:Hide() end)
@@ -910,11 +912,17 @@ function A.createUI()
     makeRecruitment()
 end
 function A.open(which)
-    if not A.enabled() then return A.note("Agartha Hall unlocks at level 60.") end
+    if not A.enabled() then return A.note("Agartha Hall unlocks at level 60 or for the guild master.") end
     if not F then A.createUI() end
     F:Show();nav(which or "Home")
 end
 function A.toggle() if F and F:IsShown() then F:Hide() else A.open() end end
+function A.closeForLockout()
+    if F then F:Hide() end
+    if popup then popup:Hide() end
+    if workOrderPopup then workOrderPopup:Hide() end
+    hideMenu()
+end
 function A.showAlert(l)
     if not A.enabled() then return end
     if not popup then

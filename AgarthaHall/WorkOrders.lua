@@ -70,7 +70,7 @@ function A.workOrderRows(query,includeClosed)
 end
 function A.createWorkOrder(recipeKey,target,materials,qty,offer,notes)
     local list=orders()
-    if not A.enabled() or not list then return false,"Guild not loaded or not level 60." end
+    if not A.enabled() or not list then return false,"Guild not loaded or access not unlocked." end
     local group=A.recipeGroup(recipeKey)
     if not group then return false,"Recipe unavailable; sync the guild directory." end
     target=A.str(target)

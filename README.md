@@ -13,6 +13,7 @@ Agartha Hall is a guild coordination addon built for Agartha Forever on World of
 - Guild-first endgame group alerts
 - Authorized officer recruitment drafts for General or Trade chat (manual send)
 - Guild syncing and crest minimap launcher
+- Full early access for the current guild master; other members unlock at level 60
 
 ## Install with WowUp
 
@@ -24,7 +25,7 @@ Use the repository URL, not a direct ZIP link, so WowUp can check future release
 
 ## Manual installation
 
-Download the latest `AgarthaHall-*-forever.zip` from Releases. Extract the single AgarthaHall folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart the game and type `/ah` as a level 60 guild member.
+Download the latest `AgarthaHall-*-forever.zip` from Releases. Extract the single AgarthaHall folder into `World of Warcraft/_forever_/Interface/AddOns/`. Restart the game and type `/ah` as a level 60 guild member or the current guild master. Both sides need v0.5.5 or later to sync a lower-level guild master. Endgame LFG alerts remain level 60.
 
 To import recipes, open a learned crafting profession and type `/ah import`. Repeat for each profession, then `/ah sync`.
 

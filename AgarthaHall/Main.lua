@@ -1,20 +1,37 @@
 local _, A = ...
 local frame=CreateFrame("Frame")
-local ready=false
+local ready,access=false,false
 local startup, tick=0,0
+local function updateAccess()
+    local allowed=A.enabled()
+    if allowed==access then return end
+    access=allowed
+    if allowed then
+        A.loadGuild();A.requestRoster();startup=A.clock()+4
+        A.note(A.playerLevel()==60 and "Loaded. Type /ah to open the guild hall." or "Guild master early access unlocked. Type /ah to open the guild hall.")
+    else
+        startup=0;A.clearGuildSession()
+        if A.closeForLockout then A.closeForLockout() end
+        A.note("Early access ended. Agartha Hall unlocks at level 60 or for the guild master.")
+    end
+    A.updateMinimap()
+end
 A.on("PLAYER_LOGIN",function()
     A.initDB();A.setupSync();A.updateMinimap()
     ready=true
-    if A.enabled() then
-        A.loadGuild(); A.requestRoster();startup=A.clock()+4
-        A.note("Loaded. Type /ah to open the guild hall.")
-    end
+    updateAccess()
+    -- A lower-level guild master's rank may not yet be available at login.
+    if not access and IsInGuild and A.safe(IsInGuild) then A.requestRoster() end
 end)
 A.on("GUILD_ROSTER_UPDATE",function()
-    if ready and A.enabled() then A.loadGuild();A.changed() end
+    if not ready then return end
+    updateAccess()
+    if access then A.loadGuild();A.changed() end
 end)
 A.on("PLAYER_GUILD_UPDATE",function()
-    if not ready or not A.enabled() then return end
+    if not ready then return end
+    updateAccess()
+    if not access then return end
     local old=A.guildKey
     A.loadGuild();A.requestRoster()
     if old~=A.guildKey then startup=A.clock()+4 end
@@ -38,6 +55,8 @@ frame:SetScript("OnUpdate",function(_,elapsed)
     tick=tick+elapsed
     if tick<.3 then return end
     tick=0
+    updateAccess()
+    if not access then return end
     if startup>0 and A.clock()>startup then
         startup=0
         A.updateMinimap()
@@ -53,7 +72,7 @@ SLASH_AGARTHAHALL2="/agartha"
 SlashCmdList.AGARTHAHALL=function(msg)
     if not ready then return end
     local cmd=A.lower(msg):match("^%s*(.-)%s*$")
-    if not A.enabled() then return A.note("Agartha Hall unlocks at level 60.") end
+    if not A.enabled() then return A.note("Agartha Hall unlocks at level 60 or for the guild master.") end
     if cmd=="import" then A.importRecipes()
     elseif cmd=="sync" then A.syncNow()
     elseif cmd=="demo" then A.demo()
